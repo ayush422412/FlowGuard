@@ -1,1 +1,1 @@
-{"name":"@flowguard/workers","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node --watch src/worker.js","start":"node src/worker.js"},"dependencies":{"@flowguard/shared":"*","@flowguard/validation":"*","bullmq":"^5.34.3","dotenv":"^16.4.7","ioredis":"^5.4.2"}}
+{"name":"@flowguard/workers","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node --watch src/worker.js","start":"node src/worker.js"},"dependencies":{"@flowguard/shared":"*","bullmq":"^5.34.3","ioredis":"^5.4.2"}}

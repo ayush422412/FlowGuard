@@ -1,4 +1,4 @@
-import { parseEnvironment } from '@flowguard/validation';
+import { parseEnvironment } from '../backend/shared/src/env.js';
 try {
   parseEnvironment({ ...process.env, CONTROL_PLANE_PORT: 'not-a-port' });
   console.error('Expected invalid environment configuration to fail.');

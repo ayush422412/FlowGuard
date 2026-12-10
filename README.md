@@ -15,11 +15,13 @@ flowguard/
 │       ├── services/          # API-facing frontend operations
 │       └── store/             # Redux Toolkit store
 ├── backend/
-│   ├── control-plane/         # Express management API
-│   ├── api-gateway/           # Fastify gateway and health route
-│   ├── workers/               # BullMQ worker process
-│   ├── shared/                # Pino logger and shared error helpers
-│   └── validation/            # Shared Zod environment schema
+│   ├── control-plane/         # Independent Express management API package
+│   │   └── src/               # config, controllers, middleware, models, routes, services
+│   ├── api-gateway/           # Independent Fastify gateway package
+│   │   └── src/               # config, controllers, routes, services
+│   ├── workers/               # Independent BullMQ worker package
+│   │   └── src/               # worker entry point and Redis config
+│   └── shared/                # Common logger, environment, errors, and input checks
 ├── docs/PHASE_01_LEARNING.md  # File-by-file explanation
 ├── tests/                     # Node test runner checks
 ├── scripts/                   # Small runnable checks
@@ -29,7 +31,7 @@ flowguard/
 └── package.json               # npm workspaces and common commands
 ```
 
-Each backend service has its own `src/` folders for `config`, `controllers`, `routes`, and `services` as applicable. The Control Plane also has `middlewares`, `models`, and `repositories`; the latter two are ready for domain data features and have no business schemas or queries in Phase 1. The gateway has its own controller and health route. Workers stay separate so background work does not share an HTTP application process.
+All backend code stays under the single `backend/` folder. The Control Plane, Gateway, and worker each have their own package, dependencies, and startup command, so they can be run and deployed independently. They share only common helpers from `backend/shared/`. Request checks use small plain JavaScript functions; this project does not use Zod.
 
 ## Requirements and first run
 
@@ -55,10 +57,10 @@ The control plane listens on `http://localhost:3001`, the gateway on `http://loc
 
 ## Configuration and verification
 
-Copy `.env.example` to `.env`. The server apps load it with dotenv and validate the values with Zod before startup. Invalid values fail with a clear message. Never commit `.env` or credentials.
+Copy `.env.example` to `.env`, then replace `JWT_SECRET` with a private random secret of at least 32 characters. The backend loads settings with dotenv and checks them using simple JavaScript functions before startup. Invalid values fail with a clear message. Never commit `.env` or credentials.
 
 ```sh
-npm test                      # Automated environment and health-route checks
+npm test                      # Foundation and Phase 2 API checks
 npm run check:env             # Deliberately invalid config must fail clearly
 npm run build                 # Dashboard production build
 docker compose ps             # Check MongoDB and Redis container health
@@ -68,4 +70,4 @@ docker compose exec mongodb mongosh --quiet --eval "db.adminCommand('ping').ok"
 
 Health routes are `GET http://localhost:3001/health` and `GET http://localhost:3000/health`. They return 503 when their required database service is unavailable. The API Gateway health check executes Redis `PING`; the Control Plane reports Mongoose's connection state.
 
-Phase 1 does not implement authentication, request proxying, rate limiting, or analytics. See [the learning guide](docs/PHASE_01_LEARNING.md) for the role of each major file and function.
+Phase 2 adds developer registration/login, JWT-protected profile and project endpoints, project-specific development and production keys, and ownership enforcement. API-key validation in the Gateway, request proxying, rate limiting, and analytics are not implemented. See the [Phase 1 learning guide](docs/PHASE_01_LEARNING.md) and [Phase 2 learning guide with API examples](docs/PHASE_02_LEARNING.md).

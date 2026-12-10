@@ -3,7 +3,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { createRedisConnection } from './config/redis.js';
 
-const connection = createRedisConnection(env.REDIS_URL);
+const connection = createRedisConnection(env.REDIS_URL, { lazyConnect: false, maxRetriesPerRequest: null });
 const worker = new Worker('flowguard-foundation', async (job) => {
   logger.info({ jobId: job.id, jobName: job.name }, 'Received foundation placeholder job');
   return { accepted: true };

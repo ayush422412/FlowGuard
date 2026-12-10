@@ -1,1 +1,1 @@
-{"name":"@flowguard/gateway","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node --watch src/server.js","start":"node src/server.js"},"dependencies":{"@flowguard/shared":"*","@flowguard/validation":"*","dotenv":"^16.4.7","fastify":"^5.2.1","ioredis":"^5.4.2"}}
+{"name":"@flowguard/api-gateway","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node --watch src/server.js","start":"node src/server.js"},"dependencies":{"@flowguard/shared":"*","fastify":"^5.2.1","ioredis":"^5.4.2"}}

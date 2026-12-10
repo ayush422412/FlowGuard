@@ -1,2 +1,2 @@
 import { createLogger } from '@flowguard/shared';
-export const logger = createLogger('gateway');
+export const logger = createLogger('api-gateway');

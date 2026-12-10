@@ -1,61 +1,52 @@
-# Phase 1 learning guide
+# Phase 1 learning guide: Project foundation
 
-This guide explains why the foundation files exist, what they own, and how requests and startup flow through the system.
+The project keeps a simple top level: `frontend/` and one `backend/` folder. Inside the backend, the Control Plane, Gateway, and Workers are separate npm packages. They can run independently, while common setup and logging live in `backend/shared/`.
 
-## Repository and shared packages
+## Root files and folders
 
-- **Root `package.json`** declares private npm workspaces under `frontend/` and `backend/*``, sets ES module mode and Node 22, and provides one-command scripts. npm links workspace packages locally so apps can import `@flowguard/shared` and `@flowguard/validation`.
-- **`.env.example` / `.gitignore`** document local configuration and prevent `.env`, dependency folders, and generated output from being committed.
-- **`docker-compose.yml`** runs MongoDB and Redis for development, with health checks and named volumes so local data survives container restarts.
-- **`backend/validation/src/index.js`** defines the Zod environment schema. `parseEnvironment(values)` parses defaults and types, then throws one readable error listing bad variable names. Each server's config imports dotenv first, then calls this parser.
-- **`backend/shared/src/logger.js`** exports `createLogger(serviceName, level)`, a Pino factory. Each app names its logger so structured records identify their source. Pretty output is enabled only outside production.
-- **`backend/shared/src/errors.js`** exports `createAppError`, `notFoundHandler`, and `errorHandler`. The not-found middleware makes a 404; the final middleware logs and formats failures, and hides internal server error details from clients.
-- **`backend/shared/src/index.js`** is the package's public export list, keeping consumers independent of internal file paths.
+- **Root `package.json`** lists the frontend and backend service workspaces and provides short commands to run each process.
+- **`backend/control-plane/package.json`** lists Express, Mongoose, and authentication dependencies for the management API.
+- **`backend/api-gateway/package.json`** lists Fastify and Redis dependencies for the API gateway.
+- **`backend/workers/package.json`** lists BullMQ and Redis dependencies for background jobs.
+- **`backend/shared/`** contains code used by multiple backend services, such as the logger and environment loader.
+- **`.env.example`** lists local settings. Copy it to `.env` and replace the development JWT secret before production.
+- **`.gitignore`** keeps `.env`, dependencies, build output, and logs out of source control.
+- **`docker-compose.yml`** starts MongoDB and Redis for local development, with health checks and persistent named volumes.
+- **`scripts/check-env.js`** deliberately tries an invalid port to show the environment error handling.
+- **`tests/`** contains built-in Node tests for configuration and the HTTP routes.
 
-## Control Plane (Express + MongoDB)
+## Shared backend code
 
-- **`backend/control-plane/src/config/env.js`** loads `.env` and validates it once on process startup.
-- **`config/logger.js`** creates the named Pino logger used by HTTP request logging and startup messages.
-- **`config/database.js`** owns Mongoose connection lifecycle. `connectDatabase(uri)` sets a short server-selection timeout, logs connection errors, waits for a successful connection, and rejects on failure. `disconnectDatabase()` closes a live connection. `databaseStatus()` maps Mongoose's internal connection state to a small public status string.
-- **`services/health.service.js`** assembles health data and reads database status; it has no Express request/response dependency.
-- **`controllers/health.controller.js`** translates that data into an HTTP response, using 200 for a connected database and 503 otherwise.
-- **`routes/health.routes.js`** maps `GET /health` to the controller.
-- **`app.js`** constructs Express middleware in order: request logging, JSON parsing, routes, not-found handling, then centralized errors. `createApp()` is exported for clean composition and tests.
-- **`server.js`** validates config (through the env import), connects to MongoDB before accepting traffic, starts the listener, then closes the HTTP server and database on SIGINT/SIGTERM. Startup failures are logged and terminate with a nonzero exit code.
+- **`backend/shared/src/env.js`** loads dotenv and checks environment values with straightforward JavaScript. `parseEnvironment(values)` returns ports and URLs, or throws a clear error.
+- **`backend/shared/src/logger.js`** builds Pino loggers and redacts authorization and API-key headers.
+- **`backend/shared/src/errors.js`** creates application errors and formats safe HTTP error responses.
+- **`backend/shared/src/validation.js`** contains beginner-readable request checks for authentication, projects, API keys, and route IDs.
+- **`backend/shared/src/index.js`** exports these helpers for the service packages.
 
-The controller-service-repository pattern is applied where it helps. There is no repository yet because Phase 1 has no persisted domain entity or data operation; Mongoose connection setup belongs in configuration, not in an artificial empty repository.
+## Control Plane (`backend/control-plane/`)
 
-## Gateway (Fastify + Redis)
+- **`src/config/`** contains the JWT settings, MongoDB connection, and the Control Plane logger.
+- **`src/controllers/`** handles authentication, projects, and the health endpoint. Controllers translate HTTP requests into service calls.
+- **`src/middlewares/`** contains JWT authentication, input checks, and centralized error handling.
+- **`src/models/`** defines Mongoose `User`, `Project`, and `ApiKey` collections.
+- **`src/repositories/`** contains database queries. Project and key queries include the owner's ID.
+- **`src/routes/`** maps URLs to middleware and controllers.
+- **`src/services/`** contains authentication, project, and health logic without HTTP details.
+- **`src/app.js`** assembles the Express app. **`src/server.js`** checks settings, connects MongoDB, listens for requests, and shuts down cleanly.
 
-- **`backend/api-gateway/src/config/env.js` and `config/logger.js`** provide validated settings and the gateway-specific structured logger.
-- **`config/redis.js`** creates an ioredis client with lazy connection. `server.js` controls when the initial connection occurs; error events are logged in one place.
-- **`routes/health.routes.js`** registers `GET /health`. It sends Redis `PING` and returns 200/`ok` or 503/`degraded` based on the actual result.
-- **`app.js`** builds a Fastify instance and registers routes. Keeping creation separate from listening makes the route easy to exercise in tests.
-- **`server.js`** connects Redis, starts the HTTP listener, and closes Fastify and Redis on shutdown signals. Failure to connect is visible and prevents a falsely healthy gateway from starting.
+## API Gateway (`backend/api-gateway/`)
 
-There is intentionally no proxying, traffic policy, or rate limiting in this phase.
+- **`src/config/`** holds gateway Redis, environment, and logger setup.
+- **`src/controllers/`, `src/routes/`, and `src/services/`** handle the Fastify health check and Redis ping.
+- **`src/app.js`** builds the Fastify app. **`src/server.js`** connects Redis, starts listening, and closes cleanly on shutdown.
 
-## Workers (BullMQ)
+The Gateway is independent of the Control Plane and currently only exposes health. It does not yet proxy requests or validate project keys.
 
-- **`backend/workers/src/config/env.js`, `config/logger.js`, and `config/redis.js`** are the worker's independent validated settings, named logger, and BullMQ-compatible Redis connection.
-- **`src/worker.js`** creates a BullMQ `Worker` for the foundation queue and attaches failed-job and connection error logs. The placeholder handler only acknowledges jobs; no product job is created or enqueued. On SIGINT/SIGTERM, `worker.close()` stops accepting work and waits for active work before Redis closes.
+## Workers (`backend/workers/`)
 
-The worker runs separately from HTTP apps, so long tasks cannot block request handling.
+- **`src/config/`** contains the shared environment settings, worker logger, and BullMQ-compatible Redis connection.
+- **`src/worker.js`** starts a BullMQ worker and closes it and Redis cleanly on shutdown.
 
-## Dashboard (React + Vite)
+## Request and startup flow
 
-- **`frontend/package.json`** declares React, React DOM, Redux Toolkit, React Redux, Vite, and the React plugin.
-- **`index.html`** is Vite's browser entry document. **`vite.config.js`** enables JSX transformation.
-- **`src/store/index.js`** creates the Redux Toolkit store. It is empty until a product feature needs state.
-- **`src/main.jsx`** creates the React root, wraps the app in Redux `Provider`, and renders a small Phase 1 status screen.
-- **`src/style.css`** holds the starter page styles.
-
-## Verification files
-
-- **`tests/foundation.test.js`** uses Node's built-in `node:test`; it checks environment defaults and invalid values, the control-plane health/not-found HTTP responses, and the gateway route with a fake successful Redis PING. These tests do not require Docker.
-- **`scripts/check-env.js`** deliberately supplies an invalid port and succeeds only when validation fails with the expected clear prefix.
-- **`README.md`** is the setup map: prerequisites, Compose startup, app commands, endpoint URLs, and service verification commands.
-
-## Full startup and request flow
-
-When an app starts, its environment module loads dotenv and Zod validates configuration. The control plane connects Mongoose before binding its port. The gateway connects Redis before binding. An HTTP health request enters the framework route, calls the health logic, checks the dependency state, and returns a small status object. On termination, each server stops accepting work before closing its database connection.
+Each package has its own entry point and runtime dependencies. Start only the service you need. A Control Plane request passes through logging, JSON parsing, input checks, optional JWT authentication, a controller, a service, and a repository. Errors are formatted by shared middleware. The Gateway and worker share common config helpers but run as independent processes.

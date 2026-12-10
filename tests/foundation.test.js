@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEnvironment } from '../backend/validation/src/index.js';
+import { parseEnvironment } from '../backend/shared/src/env.js';
 import { createApp } from '../backend/control-plane/src/app.js';
 import { createApp as createGatewayApp } from '../backend/api-gateway/src/app.js';
 
