@@ -1,0 +1,1 @@
+{"name":"@flowguard/control-plane","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"node --watch src/server.js","start":"node src/server.js"},"dependencies":{"@flowguard/shared":"*","@flowguard/validation":"*","dotenv":"^16.4.7","express":"^4.21.2","mongoose":"^9.13.4","pino-http":"^10.4.0"}}
